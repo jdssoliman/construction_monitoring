@@ -125,6 +125,7 @@ export default function Layout() {
           <NavLink
             to="/materials"
             className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
+            style={{ display: role === 'admin' ? undefined : 'none' }}
           >
             Materials
           </NavLink>

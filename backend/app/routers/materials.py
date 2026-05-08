@@ -6,7 +6,7 @@ from sqlmodel import Session, select
 
 from ..db import get_session
 from ..deps import require_roles
-from ..models import Material, Role
+from ..models import Delivery, Material, MaterialUsage, PlannedMaterial, Role
 
 router = APIRouter(prefix="/materials", tags=["materials"])
 
@@ -67,4 +67,31 @@ def update_material(
     session.commit()
     session.refresh(m)
     return m
+
+
+@router.delete("/{material_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_material(
+    material_id: int,
+    session: Session = Depends(get_session),
+    _user=Depends(require_roles(Role.admin)),
+) -> None:
+    m = session.get(Material, material_id)
+    if not m:
+        raise HTTPException(status_code=404, detail="Material not found")
+
+    used = False
+    if session.exec(select(PlannedMaterial.id).where(PlannedMaterial.material_id == material_id).limit(1)).first():
+        used = True
+    if session.exec(select(Delivery.id).where(Delivery.material_id == material_id).limit(1)).first():
+        used = True
+    if session.exec(select(MaterialUsage.id).where(MaterialUsage.material_id == material_id).limit(1)).first():
+        used = True
+    if used:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete: material is already used in planning/deliveries/usage. Edit the name/unit instead.",
+        )
+
+    session.delete(m)
+    session.commit()
 
