@@ -1,0 +1,8 @@
+delivery_date,material,quantity,supplier,status,notes
+2026-04-11,Cement,200,Supplier A,delivered,Truck #101
+2026-04-12,Sand,60,Supplier B,delivered,
+2026-04-13,Steel,10,Supplier C,delivered,Rebar bundle
+2026-04-14,Cement,150,Supplier A,delivered,
+2026-04-15,Pipes,30,Supplier D,delivered,DN200
+2026-04-16,Sand,80,Supplier B,delivered,
+2026-04-17,Cement,100,Supplier A,delivered,

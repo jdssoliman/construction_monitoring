@@ -1,0 +1,5 @@
+name,unit,low_stock_threshold
+Cement,bag,50
+Steel,ton,5
+Sand,m3,10
+Pipes,pcs,20
