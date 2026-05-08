@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiFetch, decodeJwtPayload, getToken } from '../lib/api'
 import type { Project } from '../lib/types'
 
-type VoDraft = { name: string; cost: string }
-
 export default function ProjectsPage() {
   const token = getToken()
   const isAdmin = useMemo(() => {
