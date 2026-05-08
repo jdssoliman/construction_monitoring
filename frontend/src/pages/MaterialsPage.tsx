@@ -9,6 +9,8 @@ export default function MaterialsPage() {
   const [name, setName] = useState('')
   const [unit, setUnit] = useState('unit')
   const [threshold, setThreshold] = useState('0')
+  const [editId, setEditId] = useState<number | null>(null)
+  const [editThreshold, setEditThreshold] = useState('')
 
   const canCreate = useMemo(() => {
     const t = getToken()
@@ -38,7 +40,9 @@ export default function MaterialsPage() {
       <div className="pageHeader">
         <div>
           <h1 style={{ margin: 0 }}>Materials</h1>
-          <div className="muted">Master list of material types (cement, steel, sand, pipes, etc.).</div>
+          <div className="muted">
+            Admin-managed material catalog (names + units). Stock quantities are tracked under Deliveries and Daily Usage.
+          </div>
         </div>
         <button className="btn btnGhost" onClick={refresh}>
           Refresh
@@ -73,14 +77,37 @@ export default function MaterialsPage() {
               }
             }}
           >
-            <input placeholder="Name (e.g. Cement)" value={name} onChange={(e) => setName(e.target.value)} />
-            <input placeholder="Unit (e.g. bag, kg)" value={unit} onChange={(e) => setUnit(e.target.value)} />
-            <input
-              placeholder="Low stock threshold"
-              value={threshold}
-              onChange={(e) => setThreshold(e.target.value)}
-              inputMode="decimal"
-            />
+            <div className="field" style={{ marginTop: 0 }}>
+              <label>Material name</label>
+              <input
+                placeholder="Name (e.g. Cement)"
+                title="Material name"
+                aria-label="Material name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div className="field" style={{ marginTop: 0 }}>
+              <label>Unit of measure</label>
+              <input
+                placeholder="Unit (e.g. bag, kg)"
+                title="Unit of measure"
+                aria-label="Unit of measure"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+              />
+            </div>
+            <div className="field" style={{ marginTop: 0 }}>
+              <label>Low stock threshold</label>
+              <input
+                placeholder="Low stock threshold"
+                aria-label="Low stock threshold"
+                title="Low stock threshold"
+                value={threshold}
+                onChange={(e) => setThreshold(e.target.value)}
+                inputMode="decimal"
+              />
+            </div>
             <button className="btn btnPrimary" disabled={!name.trim()}>
               Add
             </button>
@@ -100,7 +127,8 @@ export default function MaterialsPage() {
               <tr>
                 <th>Name</th>
                 <th>Unit</th>
-                <th className="num">Low stock</th>
+                <th className="num">Low stock threshold</th>
+                {canCreate ? <th></th> : null}
               </tr>
             </thead>
             <tbody>
@@ -108,12 +136,74 @@ export default function MaterialsPage() {
                 <tr key={m.id}>
                   <td style={{ fontWeight: 600 }}>{m.name}</td>
                   <td className="muted">{m.unit}</td>
-                  <td className="num">{m.low_stock_threshold}</td>
+                  <td className="num">
+                    {editId === m.id ? (
+                      <input
+                        value={editThreshold}
+                        onChange={(e) => setEditThreshold(e.target.value)}
+                        inputMode="decimal"
+                        title="Low stock threshold"
+                        aria-label="Low stock threshold"
+                      />
+                    ) : (
+                      m.low_stock_threshold
+                    )}
+                  </td>
+                  {canCreate ? (
+                    <td style={{ width: 1, whiteSpace: 'nowrap' }}>
+                      {editId === m.id ? (
+                        <>
+                          <button
+                            className="btn btnPrimary"
+                            onClick={async () => {
+                              setError(null)
+                              try {
+                                await apiFetch<Material>(`/materials/${m.id}`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ low_stock_threshold: Number(editThreshold || 0) }),
+                                })
+                                setEditId(null)
+                                setEditThreshold('')
+                                await refresh()
+                              } catch (e: any) {
+                                setError(e?.message ?? 'Update failed')
+                              }
+                            }}
+                            disabled={!editThreshold.trim()}
+                            title="Save"
+                          >
+                            Save
+                          </button>{' '}
+                          <button
+                            className="btn btnGhost"
+                            onClick={() => {
+                              setEditId(null)
+                              setEditThreshold('')
+                            }}
+                            title="Cancel"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          className="btn btnGhost"
+                          onClick={() => {
+                            setEditId(m.id)
+                            setEditThreshold(String(m.low_stock_threshold ?? 0))
+                          }}
+                          title="Edit low stock threshold"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
               {!materials.length ? (
                 <tr>
-                  <td colSpan={3} className="muted">
+                  <td colSpan={canCreate ? 4 : 3} className="muted">
                     No materials yet. Add “Cement”, “Steel”, “Sand”, “Pipes”… then start planning and deliveries.
                   </td>
                 </tr>

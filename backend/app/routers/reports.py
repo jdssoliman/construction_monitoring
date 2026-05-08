@@ -9,7 +9,7 @@ from fastapi.responses import StreamingResponse
 from sqlmodel import Session, select
 
 from ..db import get_session
-from ..deps import get_project_by_slug, require_roles
+from ..deps import require_project_access, require_roles
 from ..models import Delivery, MaterialUsage, Role
 from ..services import rollup_all_materials
 
@@ -20,9 +20,9 @@ router = APIRouter(prefix="/projects/{project_slug}/reports", tags=["reports"])
 def export_inventory_csv(
     project_slug: str,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin, Role.management)),
+    user=Depends(require_roles(Role.admin, Role.management)),
 ) -> StreamingResponse:
-    project = get_project_by_slug(project_slug, session)
+    project = require_project_access(project_slug, session, user)
     rollup = rollup_all_materials(session, project_id=project.id)  # type: ignore[arg-type]
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -65,9 +65,9 @@ def export_deliveries_csv(
     start: date | None = None,
     end: date | None = None,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin, Role.management)),
+    user=Depends(require_roles(Role.admin, Role.management)),
 ) -> StreamingResponse:
-    project = get_project_by_slug(project_slug, session)
+    project = require_project_access(project_slug, session, user)
     stmt = select(Delivery).where(Delivery.project_id == project.id).order_by(Delivery.delivery_date, Delivery.id)
     if start:
         stmt = stmt.where(Delivery.delivery_date >= start)
@@ -94,9 +94,9 @@ def export_usage_csv(
     start: date | None = None,
     end: date | None = None,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin, Role.management)),
+    user=Depends(require_roles(Role.admin, Role.management)),
 ) -> StreamingResponse:
-    project = get_project_by_slug(project_slug, session)
+    project = require_project_access(project_slug, session, user)
     stmt = (
         select(MaterialUsage)
         .where(MaterialUsage.project_id == project.id)

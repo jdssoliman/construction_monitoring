@@ -30,7 +30,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   const url = `${getApiBase()}${path}`
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  // Only default to JSON for string bodies; let the browser set multipart boundaries for FormData.
+  if (typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
 
   const token = getToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiFetch, decodeJwtPayload, getToken } from '../lib/api'
 import { projectApiPath, useProjectSlug } from '../lib/project'
 import type { Material, PlannedMaterial } from '../lib/types'
+import MaterialPicker from '../components/MaterialPicker'
 
 export default function PlanningPage() {
   const projectSlug = useProjectSlug()
@@ -12,6 +13,7 @@ export default function PlanningPage() {
 
   const [materialId, setMaterialId] = useState<number | ''>('')
   const [plannedQty, setPlannedQty] = useState('')
+  const [unitCost, setUnitCost] = useState('')
 
   const isAdmin = useMemo(() => {
     const t = getToken()
@@ -76,30 +78,47 @@ export default function PlanningPage() {
             try {
               await apiFetch<PlannedMaterial>(projectApiPath(projectSlug, '/planning'), {
                 method: 'POST',
-                body: JSON.stringify({ material_id: materialId, planned_quantity: Number(plannedQty || 0) }),
+                body: JSON.stringify({
+                  material_id: materialId,
+                  planned_quantity: Number(plannedQty || 0),
+                  unit_cost: Number(unitCost || 0),
+                }),
               })
               setMaterialId('')
               setPlannedQty('')
+              setUnitCost('')
               await refresh()
             } catch (err: any) {
               setError(err?.message ?? 'Failed to save planned quantity')
             }
           }}
         >
-          <select value={materialId} onChange={(e) => setMaterialId(e.target.value ? Number(e.target.value) : '')}>
-            <option value="">Choose material…</option>
-            {materials.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.unit})
-              </option>
-            ))}
-          </select>
-          <input
-            placeholder="Planned quantity"
-            value={plannedQty}
-            onChange={(e) => setPlannedQty(e.target.value)}
-            inputMode="decimal"
-          />
+          <div className="field" style={{ marginTop: 0 }}>
+            <label>Material</label>
+            <MaterialPicker materials={materials} value={materialId} onChange={setMaterialId} placeholder="Search material…" />
+          </div>
+          <div className="field" style={{ marginTop: 0 }}>
+            <label>Planned quantity</label>
+            <input
+              placeholder="Planned quantity"
+              title="Planned quantity"
+              aria-label="Planned quantity"
+              value={plannedQty}
+              onChange={(e) => setPlannedQty(e.target.value)}
+              inputMode="decimal"
+            />
+          </div>
+          <div className="field" style={{ marginTop: 0 }}>
+            <label>Unit cost (planned)</label>
+            <input
+              placeholder="Unit cost (planned)"
+              title="Unit cost (planned)"
+              aria-label="Unit cost (planned)"
+              value={unitCost}
+              onChange={(e) => setUnitCost(e.target.value)}
+              inputMode="decimal"
+            />
+          </div>
           <button className="btn btnPrimary" disabled={!materialId || !plannedQty.trim()}>
             Save
           </button>
@@ -116,22 +135,29 @@ export default function PlanningPage() {
                 <th>Material</th>
                 <th>Unit</th>
                 <th className="num">Planned</th>
+                <th className="num">Unit cost</th>
+                <th className="num">Planned cost</th>
               </tr>
             </thead>
             <tbody>
               {materials.map((m) => {
                 const p = plannedByMaterial.get(m.id)
+                const plannedQuantity = Number(p?.planned_quantity ?? 0)
+                const plannedUnitCost = Number(p?.unit_cost ?? 0)
+                const plannedCost = plannedQuantity * plannedUnitCost
                 return (
                   <tr key={m.id}>
                     <td style={{ fontWeight: 600 }}>{m.name}</td>
                     <td className="muted">{m.unit}</td>
                     <td className="num">{p ? p.planned_quantity.toFixed(2) : '—'}</td>
+                    <td className="num">{p ? plannedUnitCost.toFixed(2) : '—'}</td>
+                    <td className="num">{p ? plannedCost.toFixed(2) : '—'}</td>
                   </tr>
                 )
               })}
               {!materials.length ? (
                 <tr>
-                  <td colSpan={3} className="muted">
+                  <td colSpan={5} className="muted">
                     Add materials first.
                   </td>
                 </tr>

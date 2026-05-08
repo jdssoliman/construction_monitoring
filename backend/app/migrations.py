@@ -130,3 +130,45 @@ def run_startup_migrations(session: Session) -> None:
         _add_project_id_column_if_missing(session, table)
         _backfill_project_id(session, table, default_id)
 
+    # Costing fields (SQLite-only ALTERs)
+    if _table_exists(session, "plannedmaterial") and not _column_exists(session, "plannedmaterial", "unit_cost"):
+        session.exec(text("ALTER TABLE plannedmaterial ADD COLUMN unit_cost FLOAT"))
+        session.commit()
+    if _table_exists(session, "delivery") and not _column_exists(session, "delivery", "unit_cost"):
+        session.exec(text("ALTER TABLE delivery ADD COLUMN unit_cost FLOAT"))
+        session.commit()
+
+    # Delivery attachments table (evidence photos / receipts)
+    if not _table_exists(session, "deliveryattachment"):
+        session.exec(
+            text(
+                """
+                CREATE TABLE deliveryattachment (
+                  id INTEGER PRIMARY KEY,
+                  delivery_id INTEGER NOT NULL,
+                  filename VARCHAR NOT NULL,
+                  url VARCHAR NOT NULL,
+                  created_at DATETIME
+                )
+                """
+            )
+        )
+        session.commit()
+
+    # Usage attachments table (evidence photos)
+    if not _table_exists(session, "usageattachment"):
+        session.exec(
+            text(
+                """
+                CREATE TABLE usageattachment (
+                  id INTEGER PRIMARY KEY,
+                  usage_id INTEGER NOT NULL,
+                  filename VARCHAR NOT NULL,
+                  url VARCHAR NOT NULL,
+                  created_at DATETIME
+                )
+                """
+            )
+        )
+        session.commit()
+

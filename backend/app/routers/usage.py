@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from ..db import get_session
-from ..deps import get_project_by_slug, require_roles
+from ..deps import require_project_access, require_roles
 from ..models import Material, MaterialUsage, Role
 
 router = APIRouter(prefix="/projects/{project_slug}/usage", tags=["usage"])
@@ -17,6 +17,7 @@ class UsageCreate(BaseModel):
     material_id: int
     usage_date: date
     quantity_used: float
+    evidence_url: str = ""
     notes: str = ""
 
 
@@ -27,9 +28,9 @@ def list_usage(
     start: date | None = None,
     end: date | None = None,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
+    user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
 ) -> list[MaterialUsage]:
-    project = get_project_by_slug(project_slug, session)
+    project = require_project_access(project_slug, session, user)
     stmt = (
         select(MaterialUsage)
         .where(MaterialUsage.project_id == project.id)
@@ -49,9 +50,9 @@ def create_usage(
     project_slug: str,
     body: UsageCreate,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin, Role.site_engineer)),
+    user=Depends(require_roles(Role.admin, Role.site_engineer)),
 ) -> MaterialUsage:
-    project = get_project_by_slug(project_slug, session)
+    project = require_project_access(project_slug, session, user)
     if not session.get(Material, body.material_id):
         raise HTTPException(status_code=404, detail="Material not found")
     u = MaterialUsage(
@@ -59,6 +60,7 @@ def create_usage(
         material_id=body.material_id,
         usage_date=body.usage_date,
         quantity_used=body.quantity_used,
+        evidence_url=(body.evidence_url or "").strip(),
         notes=body.notes.strip(),
     )
     session.add(u)

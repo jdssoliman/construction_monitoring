@@ -34,8 +34,8 @@ If your API is not on port 8000, set `frontend/.env` using `frontend/.env.exampl
 
 ## Login (dev default)
 
-- Username: `admin`
-- Password: `admin123`
+- Username: `APSoliman`
+- Password: `APSoliman07071955`
 
 ## Deploy (persistent, recommended)
 

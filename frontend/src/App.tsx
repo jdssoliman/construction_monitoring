@@ -8,6 +8,7 @@ import MaterialsPage from './pages/MaterialsPage'
 import PlanningPage from './pages/PlanningPage'
 import ProjectsPage from './pages/ProjectsPage'
 import ReportsPage from './pages/ReportsPage'
+import UsersPage from './pages/UsersPage'
 import UsagePage from './pages/UsagePage'
 
 export default function App() {
@@ -37,6 +38,14 @@ export default function App() {
           element={
             <RequireAuth>
               <ProjectsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <RequireAuth>
+              <UsersPage />
             </RequireAuth>
           }
         />

@@ -43,6 +43,15 @@ class Project(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class UserProjectAccess(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("user_id", "project_id", name="uq_user_project_access"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    project_id: int = Field(foreign_key="project.id", index=True)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class VariationOrder(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     project_id: int = Field(foreign_key="project.id", index=True)
@@ -58,6 +67,7 @@ class PlannedMaterial(SQLModel, table=True):
     project_id: int = Field(foreign_key="project.id", index=True)
     material_id: int = Field(foreign_key="material.id", index=True)
     planned_quantity: float
+    unit_cost: float = 0.0
     planned_start: Optional[date] = None
     planned_end: Optional[date] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
@@ -75,11 +85,13 @@ class Delivery(SQLModel, table=True):
     material_id: int = Field(foreign_key="material.id", index=True)
     delivery_date: date = Field(index=True)
     quantity: float
+    unit_cost: float = 0.0
+    receipt_url: str = ""
+    photo_url: str = ""
     supplier: str = ""
     status: DeliveryStatus = Field(default=DeliveryStatus.delivered, index=True)
     notes: str = ""
     created_at: datetime = Field(default_factory=datetime.utcnow)
-
 
 class MaterialUsage(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -87,6 +99,7 @@ class MaterialUsage(SQLModel, table=True):
     material_id: int = Field(foreign_key="material.id", index=True)
     usage_date: date = Field(index=True)
     quantity_used: float
+    evidence_url: str = ""
     notes: str = ""
     created_at: datetime = Field(default_factory=datetime.utcnow)
 

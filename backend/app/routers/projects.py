@@ -4,11 +4,22 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from ..db import get_session
-from ..deps import require_roles
-from ..models import Delivery, MaterialUsage, PlannedMaterial, Project, ProjectBudget, Role, VariationOrder
+from ..deps import require_project_access, require_roles
+from ..models import (
+    Delivery,
+    DeliveryStatus,
+    MaterialUsage,
+    PlannedMaterial,
+    Project,
+    ProjectBudget,
+    Role,
+    UserProjectAccess,
+    VariationOrder,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -50,6 +61,8 @@ class ProjectOut(BaseModel):
     name: str
     location: str
     original_total_contract_price: float
+    planned_cost_total: float = 0.0
+    delivered_cost_total: float = 0.0
     start_date: date | None
     target_end_date: date | None
     created_at: str | None = None
@@ -59,11 +72,33 @@ class ProjectOut(BaseModel):
 @router.get("", response_model=list[ProjectOut])
 def list_projects(
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
+    user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
 ) -> list[ProjectOut]:
-    projects = session.exec(select(Project).order_by(Project.name, Project.id)).all()
+    if user.role == Role.admin:
+        projects = session.exec(select(Project).order_by(Project.name, Project.id)).all()
+    else:
+        project_ids = [
+            r.project_id
+            for r in session.exec(select(UserProjectAccess).where(UserProjectAccess.user_id == (user.id or 0))).all()
+        ]
+        if not project_ids:
+            return []
+        projects = session.exec(select(Project).where(Project.id.in_(project_ids)).order_by(Project.name, Project.id)).all()
     out: list[ProjectOut] = []
     for p in projects:
+        planned_cost_total_row = session.exec(
+            select(func.coalesce(func.sum(PlannedMaterial.planned_quantity * PlannedMaterial.unit_cost), 0.0)).where(
+                PlannedMaterial.project_id == p.id
+            )
+        ).first()
+        planned_cost_total = float(planned_cost_total_row or 0.0)
+
+        delivered_cost_total_row = session.exec(
+            select(func.coalesce(func.sum(Delivery.quantity * Delivery.unit_cost), 0.0)).where(
+                Delivery.project_id == p.id, Delivery.status == DeliveryStatus.delivered
+            )
+        ).first()
+        delivered_cost_total = float(delivered_cost_total_row or 0.0)
         vos = session.exec(select(VariationOrder).where(VariationOrder.project_id == p.id).order_by(VariationOrder.id)).all()
         out.append(
             ProjectOut(
@@ -72,6 +107,8 @@ def list_projects(
                 name=p.name,
                 location=p.location or "",
                 original_total_contract_price=float(p.original_total_contract_price or 0.0),
+                planned_cost_total=float(planned_cost_total or 0.0),
+                delivered_cost_total=float(delivered_cost_total or 0.0),
                 start_date=p.start_date,
                 target_end_date=p.target_end_date,
                 created_at=p.created_at.isoformat() if getattr(p, "created_at", None) else None,
@@ -85,11 +122,22 @@ def list_projects(
 def get_project(
     project_slug: str,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
+    user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
 ) -> ProjectOut:
-    proj = session.exec(select(Project).where(Project.slug == project_slug)).first()
-    if not proj:
-        raise HTTPException(status_code=404, detail="Project not found")
+    proj = require_project_access(project_slug, session, user)
+    planned_cost_total_row = session.exec(
+        select(func.coalesce(func.sum(PlannedMaterial.planned_quantity * PlannedMaterial.unit_cost), 0.0)).where(
+            PlannedMaterial.project_id == proj.id
+        )
+    ).first()
+    planned_cost_total = float(planned_cost_total_row or 0.0)
+
+    delivered_cost_total_row = session.exec(
+        select(func.coalesce(func.sum(Delivery.quantity * Delivery.unit_cost), 0.0)).where(
+            Delivery.project_id == proj.id, Delivery.status == DeliveryStatus.delivered
+        )
+    ).first()
+    delivered_cost_total = float(delivered_cost_total_row or 0.0)
     vos = session.exec(
         select(VariationOrder).where(VariationOrder.project_id == proj.id).order_by(VariationOrder.id)
     ).all()
@@ -99,6 +147,8 @@ def get_project(
         name=proj.name,
         location=proj.location or "",
         original_total_contract_price=float(proj.original_total_contract_price or 0.0),
+        planned_cost_total=float(planned_cost_total or 0.0),
+        delivered_cost_total=float(delivered_cost_total or 0.0),
         start_date=proj.start_date,
         target_end_date=proj.target_end_date,
         created_at=proj.created_at.isoformat() if getattr(proj, "created_at", None) else None,
@@ -144,6 +194,8 @@ def create_project(
         name=p.name,
         location=p.location or "",
         original_total_contract_price=float(p.original_total_contract_price or 0.0),
+        planned_cost_total=0.0,
+        delivered_cost_total=0.0,
         start_date=p.start_date,
         target_end_date=p.target_end_date,
         created_at=p.created_at.isoformat() if getattr(p, "created_at", None) else None,
@@ -155,11 +207,9 @@ def create_project(
 def list_variation_orders(
     project_slug: str,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
+    user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
 ) -> list[dict]:
-    proj = session.exec(select(Project).where(Project.slug == project_slug)).first()
-    if not proj:
-        raise HTTPException(status_code=404, detail="Project not found")
+    proj = require_project_access(project_slug, session, user)
     rows = session.exec(
         select(VariationOrder).where(VariationOrder.project_id == proj.id).order_by(VariationOrder.id)
     ).all()
@@ -171,11 +221,9 @@ def create_variation_order(
     project_slug: str,
     body: VariationOrderIn,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin)),
+    user=Depends(require_roles(Role.admin)),
 ) -> dict:
-    proj = session.exec(select(Project).where(Project.slug == project_slug)).first()
-    if not proj or proj.id is None:
-        raise HTTPException(status_code=404, detail="Project not found")
+    proj = require_project_access(project_slug, session, user)
     name = (body.name or "").strip()
     if not name:
         raise HTTPException(status_code=400, detail="Variation order name is required")
@@ -191,11 +239,9 @@ def delete_variation_order(
     project_slug: str,
     vo_id: int,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin)),
+    user=Depends(require_roles(Role.admin)),
 ) -> None:
-    proj = session.exec(select(Project).where(Project.slug == project_slug)).first()
-    if not proj or proj.id is None:
-        raise HTTPException(status_code=404, detail="Project not found")
+    proj = require_project_access(project_slug, session, user)
     vo = session.get(VariationOrder, vo_id)
     if not vo or vo.project_id != proj.id:
         raise HTTPException(status_code=404, detail="Variation order not found")

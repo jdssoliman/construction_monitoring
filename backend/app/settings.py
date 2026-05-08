@@ -18,9 +18,9 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    seed_admin_username: str = "admin"
-    seed_admin_password: str = "admin123"
-    seed_admin_full_name: str = "Admin"
+    seed_admin_username: str = "APSoliman"
+    seed_admin_password: str = "APSoliman07071955"
+    seed_admin_full_name: str = "APSoliman"
 
 
 settings = Settings()

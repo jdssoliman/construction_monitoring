@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from ..db import get_session
-from ..deps import get_project_by_slug, require_roles
+from ..deps import require_project_access, require_roles
 from ..models import Role
 from ..services import deliveries_by_day, rollup_all_materials, usage_by_day
 
@@ -45,9 +45,9 @@ def dashboard(
     start: date | None = None,
     end: date | None = None,
     session: Session = Depends(get_session),
-    _user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
+    user=Depends(require_roles(Role.admin, Role.site_engineer, Role.management)),
 ) -> DashboardResponse:
-    project = get_project_by_slug(project_slug, session)
+    project = require_project_access(project_slug, session, user)
     rollup = rollup_all_materials(session, project_id=project.id)  # type: ignore[arg-type]
 
     planned_total = sum(r.planned_quantity for r in rollup)

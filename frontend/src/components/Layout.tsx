@@ -45,6 +45,8 @@ export default function Layout() {
         name: 'Default',
         location: '',
         original_total_contract_price: 0,
+        planned_cost_total: 0,
+        delivered_cost_total: 0,
         start_date: null,
         target_end_date: null,
         created_at: '',
@@ -70,7 +72,7 @@ export default function Layout() {
     <div className="appShell">
       <header className="topbar">
         <Link to={`/p/${activeProjectSlug}`} className="brand">
-          Construction Monitoring
+          BATBI - Cost Monitoring
         </Link>
         <div className="topbarRight">
           {token ? (
@@ -81,6 +83,7 @@ export default function Layout() {
                 className="btn"
                 style={{ padding: '8px 10px' }}
                 aria-label="Active project"
+                title="Active project"
               >
                 {projectOptions.map((p) => (
                   <option key={p.slug} value={p.slug}>
@@ -131,6 +134,14 @@ export default function Layout() {
               className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
             >
               Projects (Admin)
+            </NavLink>
+          ) : null}
+          {role === 'admin' ? (
+            <NavLink
+              to="/users"
+              className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
+            >
+              Users (Admin)
             </NavLink>
           ) : null}
           <NavLink

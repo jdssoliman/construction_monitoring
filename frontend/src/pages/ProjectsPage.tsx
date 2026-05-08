@@ -25,6 +25,8 @@ export default function ProjectsPage() {
   const [voRows, setVoRows] = useState<Array<{ id?: number; name: string; cost: number }>>([])
   const [selectedProjectSlug, setSelectedProjectSlug] = useState<string | null>(null)
 
+  const money = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : '0.00')
+
   async function refresh() {
     setLoading(true)
     try {
@@ -118,26 +120,57 @@ export default function ProjectsPage() {
           <div className="grid3">
             <div className="field">
               <label>Name of project</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Tower A Fitout" />
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Tower A Fitout"
+                title="Name of project"
+                aria-label="Name of project"
+              />
             </div>
             <div className="field">
               <label>Location</label>
-              <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Dubai, UAE" />
+              <input
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g. Dubai, UAE"
+                title="Location"
+                aria-label="Location"
+              />
             </div>
           </div>
 
           <div className="grid3" style={{ marginTop: 10 }}>
             <div className="field">
               <label>Original total contract price</label>
-              <input value={original} onChange={(e) => setOriginal(e.target.value)} inputMode="decimal" placeholder="0" />
+              <input
+                value={original}
+                onChange={(e) => setOriginal(e.target.value)}
+                inputMode="decimal"
+                placeholder="0"
+                title="Original total contract price"
+                aria-label="Original total contract price"
+              />
             </div>
             <div className="field">
               <label>Start date</label>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                title="Start date"
+                aria-label="Start date"
+              />
             </div>
             <div className="field">
               <label>Target end date</label>
-              <input type="date" value={targetEndDate} onChange={(e) => setTargetEndDate(e.target.value)} />
+              <input
+                type="date"
+                value={targetEndDate}
+                onChange={(e) => setTargetEndDate(e.target.value)}
+                title="Target end date"
+                aria-label="Target end date"
+              />
             </div>
           </div>
 
@@ -154,23 +187,47 @@ export default function ProjectsPage() {
         </div>
 
         <div className="formRow" style={{ gridTemplateColumns: '240px 1fr 200px auto', marginBottom: 12 }}>
-          <select
-            value={voProjectSlug}
-            onChange={(e) => {
-              const next = e.target.value
-              setVoProjectSlug(next)
-              setSelectedProjectSlug(next)
-              refreshVariationOrders(next)
-            }}
-          >
+          <div className="field" style={{ marginTop: 0 }}>
+            <label>Project</label>
+            <select
+              value={voProjectSlug}
+              onChange={(e) => {
+                const next = e.target.value
+                setVoProjectSlug(next)
+                setSelectedProjectSlug(next)
+                refreshVariationOrders(next)
+              }}
+              title="Select project"
+              aria-label="Select project"
+            >
             {projects.map((p) => (
               <option key={p.slug} value={p.slug}>
                 {p.name} ({p.slug})
               </option>
             ))}
-          </select>
-          <input placeholder="Variation order name" value={voName} onChange={(e) => setVoName(e.target.value)} />
-          <input placeholder="Cost" value={voCost} onChange={(e) => setVoCost(e.target.value)} inputMode="decimal" />
+            </select>
+          </div>
+          <div className="field" style={{ marginTop: 0 }}>
+            <label>Variation order name</label>
+            <input
+              placeholder="Variation order name"
+              value={voName}
+              onChange={(e) => setVoName(e.target.value)}
+              title="Variation order name"
+              aria-label="Variation order name"
+            />
+          </div>
+          <div className="field" style={{ marginTop: 0 }}>
+            <label>Cost</label>
+            <input
+              placeholder="Cost"
+              value={voCost}
+              onChange={(e) => setVoCost(e.target.value)}
+              inputMode="decimal"
+              title="Variation order cost"
+              aria-label="Variation order cost"
+            />
+          </div>
           <button
             className="btn btnPrimary"
             type="button"
@@ -234,11 +291,19 @@ export default function ProjectsPage() {
                 <th className="num">VO Total Cost</th>
                 <th className="num"># VO</th>
                 <th className="num">Total contract</th>
+                <th className="num">Planned cost</th>
+                <th className="num">Delivered cost</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
               {projects.map((p) => (
+                (() => {
+                  const voTotal = (p.variation_orders ?? []).reduce((sum, vo) => sum + Number(vo.cost ?? 0), 0)
+                  const totalContract = Number(p.original_total_contract_price ?? 0) + voTotal
+                  const plannedCost = Number(p.planned_cost_total ?? 0)
+                  const deliveredCost = Number(p.delivered_cost_total ?? 0)
+                  return (
                 <tr
                   key={p.slug}
                   onClick={() => {
@@ -254,17 +319,12 @@ export default function ProjectsPage() {
                 >
                   <td style={{ fontWeight: 600 }}>{p.name}</td>
                   <td className="muted">{p.location || '—'}</td>
-                  <td className="num">{(p.original_total_contract_price ?? 0).toFixed(2)}</td>
-                  <td className="num">
-                    {(p.variation_orders ?? []).reduce((sum, vo) => sum + Number(vo.cost ?? 0), 0).toFixed(2)}
-                  </td>
+                  <td className="num">{money(Number(p.original_total_contract_price ?? 0))}</td>
+                  <td className="num">{money(voTotal)}</td>
                   <td className="num">{p.variation_orders?.length ?? 0}</td>
-                  <td className="num">
-                    {(
-                      Number(p.original_total_contract_price ?? 0) +
-                      (p.variation_orders ?? []).reduce((sum, vo) => sum + Number(vo.cost ?? 0), 0)
-                    ).toFixed(2)}
-                  </td>
+                  <td className="num">{money(totalContract)}</td>
+                  <td className="num">{money(plannedCost)}</td>
+                  <td className="num">{money(deliveredCost)}</td>
                   <td onClick={(e) => e.stopPropagation()} style={{ width: 1, whiteSpace: 'nowrap' }}>
                     <button
                       className="btn btnGhost"
@@ -287,10 +347,12 @@ export default function ProjectsPage() {
                     </button>
                   </td>
                 </tr>
+                  )
+                })()
               ))}
               {!projects.length ? (
                 <tr>
-                  <td colSpan={7} className="muted">
+                  <td colSpan={9} className="muted">
                     No projects yet.
                   </td>
                 </tr>

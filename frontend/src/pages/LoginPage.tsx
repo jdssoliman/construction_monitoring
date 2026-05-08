@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { decodeJwtPayload, login, setToken } from '../lib/api'
+import { apiFetch, decodeJwtPayload, login, setToken } from '../lib/api'
+import type { Project } from '../lib/types'
 
 export default function LoginPage() {
   const navigate = useNavigate()
   const loc = useLocation() as any
   const nextPath = loc?.state?.from ?? '/'
 
-  const [username, setUsername] = useState('admin')
-  const [password, setPassword] = useState('admin123')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const hint = useMemo(() => {
-    if (username === 'admin') return 'Dev default user (Admin)'
     return 'Use your assigned credentials'
   }, [username])
 
@@ -36,7 +36,15 @@ export default function LoginPage() {
               setToken(token)
               const payload = decodeJwtPayload(token)
               if (!payload?.sub) throw new Error('Invalid token returned by server')
-              navigate(nextPath)
+              // If we weren't redirected to a specific page, land on the first accessible project.
+              if (!nextPath || nextPath === '/' || nextPath === '/p/default') {
+                const projects = await apiFetch<Project[]>('/projects')
+                const first = projects?.[0]
+                if (!first?.slug) throw new Error('No projects assigned to this user yet.')
+                navigate(`/p/${first.slug}`)
+              } else {
+                navigate(nextPath)
+              }
             } catch (err: any) {
               setError(err?.message ?? 'Login failed')
             } finally {
