@@ -31,19 +31,21 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    # Dev: Vite may use 5173, 5174, etc. when ports are busy.
-    if settings.env == "dev":
+    # Local dev only (SQLite). Hosted deploys with Neon use production CORS even if ENV=dev.
+    use_dev_cors = settings.env == "dev" and settings.database_url.startswith("sqlite")
+    if use_dev_cors:
         app.add_middleware(
             CORSMiddleware,
             allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
             **cors_kwargs,
         )
     else:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=origins if origins else ["*"],
-            **cors_kwargs,
-        )
+        # Production: explicit origins (CORS_ORIGINS) + Vercel preview/production URLs.
+        # Never use allow_origins=["*"] with credentials — browsers block it.
+        prod_cors: dict = {**cors_kwargs, "allow_origins": origins}
+        if settings.cors_origin_regex.strip():
+            prod_cors["allow_origin_regex"] = settings.cors_origin_regex.strip()
+        app.add_middleware(CORSMiddleware, **prod_cors)
 
     @app.get("/")
     def root() -> dict[str, str]:

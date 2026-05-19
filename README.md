@@ -50,7 +50,8 @@ This app can be deployed with a persistent Postgres database using mostly-free t
 Set these in your backend host (e.g. Render):
 - **`DATABASE_URL`**: Postgres URL. Example format for SQLAlchemy + psycopg: `postgresql+psycopg://USER:PASSWORD@HOST:PORT/DBNAME`
 - **`JWT_SECRET`**: long random string
-- **`CORS_ORIGINS`**: comma-separated origins for the frontend, e.g. `https://your-app.vercel.app`
+- **`ENV`**: `production` on Render (recommended)
+- **`CORS_ORIGINS`**: optional; comma-separated extra origins (e.g. a custom domain). All `*.vercel.app` URLs are allowed automatically in production.
 
 ### Frontend environment variables
 Set these in your frontend host (e.g. Vercel):

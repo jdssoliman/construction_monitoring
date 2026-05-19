@@ -31,15 +31,50 @@ export function setToken(token: string | null) {
 
 export function getApiBase(): string {
   const fromEnv = (import.meta as any).env?.VITE_API_BASE as string | undefined
-  if (fromEnv) return fromEnv
-  // Dev default: Vite proxies /api → http://127.0.0.1:8000 (see vite.config.ts).
-  if (import.meta.env.DEV) return '/api'
-  return 'http://127.0.0.1:8000'
+  const base = fromEnv || (import.meta.env.DEV ? '/api' : 'http://127.0.0.1:8000')
+  return base.replace(/\/+$/, '')
+}
+
+const PROD_FETCH_TIMEOUT_MS = 120_000
+const PROD_FETCH_RETRIES = 2
+const PROD_RETRY_DELAY_MS = 8_000
+
+function isHostedApi(base: string): boolean {
+  return base.includes('onrender.com') || base.includes('vercel.app') || base.startsWith('https://')
 }
 
 function networkErrorMessage(): string {
   const base = getApiBase()
-  return `Cannot reach the API at ${base}. Start the backend with: uvicorn backend.app.main:app --reload --port 8000`
+  if (import.meta.env.DEV) {
+    return `Cannot reach the API at ${base}. Start the backend with: uvicorn backend.app.main:app --reload --port 8000`
+  }
+  return (
+    `Cannot reach the API at ${base}. ` +
+    `On Render free tier the server may take up to 2 minutes to wake up — wait and try again. ` +
+    `Also confirm Render has DATABASE_URL (Neon) and ENV=production, and Vercel has VITE_API_BASE set to this URL (no /api suffix).`
+  )
+}
+
+async function fetchWithRetry(url: string, init: RequestInit = {}): Promise<Response> {
+  const hosted = isHostedApi(getApiBase())
+  const retries = hosted ? PROD_FETCH_RETRIES : 0
+  const timeoutMs = hosted ? PROD_FETCH_TIMEOUT_MS : 30_000
+
+  let lastErr: unknown
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fetch(url, {
+        ...init,
+        signal: init.signal ?? AbortSignal.timeout(timeoutMs),
+      })
+    } catch (err) {
+      lastErr = err
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, PROD_RETRY_DELAY_MS))
+      }
+    }
+  }
+  throw lastErr
 }
 
 export function decodeJwtPayload(token: string): any | null {
@@ -65,7 +100,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
   let res: Response
   try {
-    res = await fetch(url, { ...init, headers })
+    res = await fetchWithRetry(url, { ...init, headers })
   } catch {
     throw new Error(networkErrorMessage())
   }
@@ -87,7 +122,7 @@ export async function login(username: string, password: string): Promise<string>
 
   let res: Response
   try {
-    res = await fetch(`${getApiBase()}/auth/login`, {
+    res = await fetchWithRetry(`${getApiBase()}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body,

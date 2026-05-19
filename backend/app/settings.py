@@ -20,6 +20,8 @@ class Settings(BaseSettings):
         "http://localhost:5173,http://127.0.0.1:5173,"
         "http://localhost:5174,http://127.0.0.1:5174"
     )
+    # Extra allowed origins in production (regex). Default covers all *.vercel.app deploys.
+    cors_origin_regex: str = r"https://.*\.vercel\.app"
 
     seed_admin_username: str = "APSoliman"
     seed_admin_password: str = "APSoliman07071955"
