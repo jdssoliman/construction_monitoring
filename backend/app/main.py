@@ -45,6 +45,15 @@ def create_app() -> FastAPI:
             **cors_kwargs,
         )
 
+    @app.get("/")
+    def root() -> dict[str, str]:
+        return {
+            "status": "ok",
+            "service": settings.app_name,
+            "health": "/health",
+            "docs": "/docs",
+        }
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
