@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { APP_DEV_CREDIT, APP_NAME, APP_VERSION } from '../appMeta'
 import { apiFetch, decodeJwtPayload, login, setToken } from '../lib/api'
 import type { Project } from '../lib/types'
 
@@ -79,6 +80,12 @@ export default function LoginPage() {
             <Link to="/reports">Reports</Link> after login for CSV exports.
           </div>
         </form>
+
+        <p className="loginFootnote" role="note">
+          {APP_NAME} v{APP_VERSION}
+          <span className="loginFootnoteSep"> · </span>
+          {APP_DEV_CREDIT}
+        </p>
       </div>
     </div>
   )

@@ -1,7 +1,14 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { NavLinkRenderProps } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
-import { apiFetch, decodeJwtPayload, getToken, setToken } from '../lib/api'
+import {
+  APP_DEV_CREDIT,
+  APP_NAME,
+  APP_NAME_FULL,
+  APP_VERSION,
+  COMPANY_LINE,
+} from '../appMeta'
+import { apiFetch, decodeJwtPayload, setToken, useAuthToken } from '../lib/api'
 import type { Project } from '../lib/types'
 
 function classNames(...xs: Array<string | false | null | undefined>) {
@@ -12,7 +19,7 @@ export default function Layout() {
   const navigate = useNavigate()
   const loc = useLocation()
   const { projectSlug } = useParams()
-  const token = getToken()
+  const token = useAuthToken()
   const payload = token ? decodeJwtPayload(token) : null
   const role = payload?.role as string | undefined
   const username = payload?.sub as string | undefined
@@ -25,9 +32,17 @@ export default function Layout() {
       setProjects([])
       return
     }
+    let cancelled = false
     apiFetch<Project[]>('/projects')
-      .then((ps) => setProjects(ps))
-      .catch(() => setProjects([]))
+      .then((ps) => {
+        if (!cancelled) setProjects(ps)
+      })
+      .catch(() => {
+        if (!cancelled) setProjects([])
+      })
+    return () => {
+      cancelled = true
+    }
   }, [token])
 
   const projectOptions = useMemo(() => {
@@ -71,8 +86,12 @@ export default function Layout() {
   return (
     <div className="appShell">
       <header className="topbar">
-        <Link to={`/p/${activeProjectSlug}`} className="brand">
-          BATBI - Cost Monitoring
+        <Link to={`/p/${activeProjectSlug}`} className="brand" title={`${APP_NAME} — ${APP_NAME_FULL}`}>
+          <span className="brandTitle">{APP_NAME}</span>
+          <span className="brandSubStack">
+            <span className="brandSubFull">{APP_NAME_FULL}</span>
+            <span className="brandSubCompany">{COMPANY_LINE}</span>
+          </span>
         </Link>
         <div className="topbarRight">
           {token ? (
@@ -99,7 +118,7 @@ export default function Layout() {
                 className="btn btnGhost"
                 onClick={() => {
                   setToken(null)
-                  navigate('/login')
+                  navigate('/login', { replace: true })
                 }}
               >
                 Log out
@@ -175,6 +194,17 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+
+      <footer className="appFooter" aria-label="Application credits">
+        <div className="appFooterLine">
+          {APP_NAME} <span className="appFooterVer">v{APP_VERSION}</span>
+          <span className="appFooterSep">·</span>
+          {APP_NAME_FULL}
+        </div>
+        <div className="appFooterLine appFooterCredit">
+          {APP_DEV_CREDIT}
+        </div>
+      </footer>
     </div>
   )
 }

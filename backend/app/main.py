@@ -26,13 +26,24 @@ def create_app() -> FastAPI:
     app = FastAPI(title=settings.app_name)
 
     origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=origins if origins else ["*"],
+    cors_kwargs = dict(
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Dev: Vite may use 5173, 5174, etc. when ports are busy.
+    if settings.env == "dev":
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+            **cors_kwargs,
+        )
+    else:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins if origins else ["*"],
+            **cors_kwargs,
+        )
 
     @app.get("/health")
     def health() -> dict[str, str]:
